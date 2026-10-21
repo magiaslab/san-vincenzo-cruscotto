@@ -4,10 +4,12 @@
 import { HTTP_USER_AGENT } from "@/lib/constants";
 import type { ComuneBbox } from "@/lib/comune-config";
 
+// lz4 e z erano lo stesso server di overpass-api.de: quando è saturo lo sono tutti.
+// Mirror indipendenti come riserva.
 export const OVERPASS_ENDPOINTS = [
   "https://overpass-api.de/api/interpreter",
-  "https://lz4.overpass-api.de/api/interpreter",
-  "https://z.overpass-api.de/api/interpreter",
+  "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "https://overpass.private.coffee/api/interpreter",
 ] as const;
 
 const OVERPASS_FETCH_MS = 25_000;

@@ -10,7 +10,9 @@ import {
   type PercorsiData,
 } from "@/lib/percorsi";
 
-export const revalidate = 21600;
+// Dinamica: Overpass può impiegare oltre un minuto e farebbe fallire la build.
+// I dati restano in cache 6 ore (unstable_cache / Cache-Control sul CDN).
+export const dynamic = "force-dynamic";
 
 const getCachedPercorsi = unstable_cache(
   async () => buildPercorsiData(),

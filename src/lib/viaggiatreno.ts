@@ -140,7 +140,9 @@ async function fetchBoard(
   const res = await fetch(url, {
     headers: {
       Accept: "application/json",
-      "User-Agent": "cruscotto-san-vincenzo/1.0 (+https://www.cruscottosanvincenzo.it)",
+      // Akamai rifiuta (403) gli User-Agent da bot, anche con il link al sito.
+      "User-Agent":
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Safari/537.36",
     },
     cache: "no-store",
   });

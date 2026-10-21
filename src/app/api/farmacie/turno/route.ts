@@ -6,10 +6,12 @@ import {
   FARMACIE_DI_TURNO_URL,
 } from "@/lib/constants";
 
-export const revalidate = 1800;
+// Dinamica: con l'ISR il primo visitatore dopo giorni senza visite vedeva il
+// turno vecchio. La cache resta sul CDN, al massimo per 15 minuti più 5 di riserva.
+export const dynamic = "force-dynamic";
 
 const CACHE_CONTROL =
-  "public, s-maxage=1800, stale-while-revalidate=3600";
+  "public, s-maxage=900, stale-while-revalidate=300";
 
 const USER_AGENT =
   "Mozilla/5.0 (compatible; CruscottoSanVincenzo/1.0; +https://github.com/magiaslab/san-vincenzo-cruscotto)";
@@ -195,7 +197,7 @@ async function fetchHtml(url: string): Promise<string> {
       "Accept-Language": "it-IT,it;q=0.9,en;q=0.8",
       "User-Agent": USER_AGENT,
     },
-    next: { revalidate: 1800 },
+    cache: "no-store",
   });
   if (!res.ok) {
     throw new Error(`farmaciediturno.org HTTP ${res.status}`);

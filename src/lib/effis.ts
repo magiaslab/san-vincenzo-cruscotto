@@ -9,8 +9,8 @@ export const EFFIS_WMS_URL =
   "https://maps.effis.emergency.copernicus.eu/effis";
 export const EFFIS_VIEWER_URL =
   "https://maps.effis.emergency.copernicus.eu/effis";
-/** Fire Weather Index corrente. */
-export const EFFIS_FWI_LAYER = "mfwi";
+/** Fire Weather Index corrente (il vecchio "mfwi" non esiste più sul WMS). */
+export const EFFIS_FWI_LAYER = "mf010.fwi";
 /** Hotspot MODIS (fuochi attivi). */
 export const EFFIS_HOTSPOT_LAYER = "modis.hs";
 

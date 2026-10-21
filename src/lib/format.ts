@@ -78,8 +78,10 @@ export function isMissing(value: unknown): boolean {
 export function formatDateTime(value: string | Date): string {
   const d = typeof value === "string" ? new Date(value) : value;
   if (Number.isNaN(d.getTime())) return missingLabel();
+  // Fuso fisso: il server gira in UTC, il browser in ora italiana (errore di idratazione).
   return d.toLocaleString(intlLocale(), {
     dateStyle: "short",
     timeStyle: "short",
+    timeZone: "Europe/Rome",
   });
 }

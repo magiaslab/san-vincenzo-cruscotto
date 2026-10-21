@@ -5,7 +5,9 @@ import { buildAccessibilitaPayload } from "@/lib/accessibilita";
 import type { AccessibilitaPayload } from "@/lib/accessibilita";
 
 /** ISR lungo solo quando ci sono punti; le risposte vuote non vanno “congelate”. */
-export const revalidate = 21600;
+// Dinamica: Overpass può impiegare oltre un minuto e farebbe fallire la build.
+// I dati restano in cache 6 ore (unstable_cache / Cache-Control sul CDN).
+export const dynamic = "force-dynamic";
 
 const getCachedPayload = unstable_cache(
   async () => buildAccessibilitaPayload(6),

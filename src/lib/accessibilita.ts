@@ -77,14 +77,14 @@ const DISCLAIMER =
   "Dati OpenStreetMap / Wheelmap basati su contributi volontari: possono essere incompleti o non aggiornati. Non sostituiscono i servizi ufficiali del Comune, della SDS o dell’Azienda USL. Segnala correzioni su OpenStreetMap o Wheelmap.";
 
 /**
- * Solo mirror overpass-api.de (e varianti lz4/z).
+ * lz4 e z erano lo stesso server di overpass-api.de: quando è saturo lo sono tutti.
  * Evitare overpass.osm.ch: può rispondere 200 con `elements: []` anche quando
- * i dati esistono (su Vercel mascherava il timeout del primario → mappa vuota).
+ * i dati esistono. Una lista vuota fa comunque passare al mirror successivo.
  */
 const OVERPASS_ENDPOINTS = [
   "https://overpass-api.de/api/interpreter",
-  "https://lz4.overpass-api.de/api/interpreter",
-  "https://z.overpass-api.de/api/interpreter",
+  "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "https://overpass.private.coffee/api/interpreter",
 ] as const;
 
 const OVERPASS_FETCH_MS = 22_000;
