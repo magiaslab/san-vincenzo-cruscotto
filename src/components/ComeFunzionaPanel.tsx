@@ -48,7 +48,7 @@ const STACK_ITEMS: { name: string; role: string }[] = [
     role: "Grafici KPI, serie storiche e confronti tra indicatori.",
   },
   {
-    name: "Leaflet / react-leaflet + OpenStreetMap / CARTO",
+    name: "MapLibre + OpenFreeMap / OpenStreetMap",
     role: "Mappe interattive (civici, DAE, trasporti, meteo, accessibilità).",
   },
   {

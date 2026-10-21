@@ -1,22 +1,13 @@
 "use client";
 
 import { useT } from "@/lib/i18n";
-import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  CircleMarker,
-  MapContainer,
-  Popup,
-  TileLayer,
-  useMap,
-} from "react-leaflet";
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { FeatureCollection } from "geojson";
+import type { MapRef } from "react-map-gl/maplibre";
 import {
   COMUNE_NOME,
-  MAP_CENTER,
   METEO_LAT,
   METEO_LON,
-  OSM_COPYRIGHT_URL,
   RAINVIEWER_ATTRIBUTION_URL,
 } from "@/lib/constants";
 import {
@@ -25,6 +16,8 @@ import {
   PanelHeading,
   SolidButton,
 } from "@/components/ui";
+import { MapView } from "@/components/map/MapView";
+import { PointsLayer, RasterTilesLayer } from "@/components/map/layers";
 import { CloudRain } from "lucide-react";
 
 type RadarFrame = {
@@ -45,68 +38,20 @@ type RadarResponse = {
 /** Zoom iniziale locale Toscana / San Vincenzo (radar nativo max z7). */
 const INITIAL_ZOOM = 8;
 const RADAR_MAX_NATIVE_ZOOM = 7;
+/** Tile RainViewer da 512 px: lo zoom delle tile è quello della mappa meno uno. */
+const RADAR_TILE_MAXZOOM = RADAR_MAX_NATIVE_ZOOM - 1;
+const RADAR_ATTRIBUTION = `Radar <a href="${RAINVIEWER_ATTRIBUTION_URL}" target="_blank" rel="noopener noreferrer">RainViewer</a>`;
 
-/** Aggiorna URL del layer radar senza rimontare la mappa (preserva zoom/pan). */
-function RadarTileUpdater({
-  url,
-  opacity,
-}: {
-  url: string | null;
-  opacity: number;
-}) {
-  const t = useT();
-  const map = useMap();
-  const layerRef = useRef<L.TileLayer | null>(null);
-
-  useEffect(() => {
-    if (!url) return;
-
-    if (!layerRef.current) {
-      const layer = L.tileLayer(url, {
-        opacity,
-        zIndex: 450,
-        maxZoom: 18,
-        maxNativeZoom: RADAR_MAX_NATIVE_ZOOM,
-        tileSize: 512,
-        zoomOffset: -1,
-        updateWhenIdle: true,
-        keepBuffer: 2,
-        className: "radar-tiles",
-        attribution: `Radar <a href="${RAINVIEWER_ATTRIBUTION_URL}" target="_blank" rel="noopener noreferrer">RainViewer</a>`,
-      });
-      layer.addTo(map);
-      layerRef.current = layer;
-    } else {
-      layerRef.current.setUrl(url);
-      layerRef.current.setOpacity(opacity);
-    }
-  }, [map, url, opacity]);
-
-  useEffect(() => {
-    return () => {
-      if (layerRef.current) {
-        map.removeLayer(layerRef.current);
-        layerRef.current = null;
-      }
-    };
-  }, [map]);
-
-  return null;
-}
-
-/** Garantisce dimensioni corrette dopo il mount (altrimenti tile “stirate”). */
-function MapReady() {
-  const t = useT();
-  const map = useMap();
-  useEffect(() => {
-    const t = window.setTimeout(() => {
-      map.invalidateSize();
-      map.setView([METEO_LAT, METEO_LON], INITIAL_ZOOM, { animate: false });
-    }, 50);
-    return () => window.clearTimeout(t);
-  }, [map]);
-  return null;
-}
+const METEO_POINT: FeatureCollection = {
+  type: "FeatureCollection",
+  features: [
+    {
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [METEO_LON, METEO_LAT] },
+      properties: {},
+    },
+  ],
+};
 
 export default function MeteoRadarMap() {
   const t = useT();
@@ -156,6 +101,14 @@ export default function MeteoRadarMap() {
   }, [frames.length]);
 
   const current = frames[index] ?? null;
+  const currentUrl = current?.tileUrl ?? null;
+  // Stesso array finché l'URL non cambia: la sorgente aggiorna le tile senza rimontare la mappa.
+  const radarTiles = useMemo(() => (currentUrl ? [currentUrl] : null), [currentUrl]);
+
+  const handleMapLoad = useCallback((map: MapRef) => {
+    map.getMap().setMinZoom(5);
+    map.getMap().setMaxZoom(16);
+  }, []);
 
   const toggleClass = (active: boolean) =>
     `inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold transition ${
@@ -236,43 +189,35 @@ export default function MeteoRadarMap() {
 
       {data && frames.length > 0 ? (
         <>
-          <div className="relative isolate h-[480px] w-full [&_.leaflet-container]:h-full [&_.leaflet-container]:w-full [&_.leaflet-container]:z-0 [&_.radar-tiles]:!image-rendering-auto">
-            <MapContainer
-              center={MAP_CENTER}
-              zoom={INITIAL_ZOOM}
-              minZoom={5}
-              maxZoom={16}
-              scrollWheelZoom
-              doubleClickZoom
-              dragging
-              touchZoom
-              zoomControl
-              className="h-full w-full"
-              style={{ height: "100%", width: "100%" }}
-            >
-              <MapReady />
-              <TileLayer
-                attribution={`&copy; <a href="${OSM_COPYRIGHT_URL}">OpenStreetMap</a> · <a href="https://carto.com/">CARTO</a>`}
-                url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
-                subdomains="abcd"
-                maxZoom={20}
-                detectRetina
+          <MapView
+            className="isolate h-[480px] w-full"
+            ariaLabel={t("Radar precipitazioni")}
+            center={[METEO_LON, METEO_LAT]}
+            zoom={INITIAL_ZOOM}
+            onLoad={handleMapLoad}
+          >
+            {radarTiles ? (
+              <RasterTilesLayer
+                id="meteo-radar"
+                tiles={radarTiles}
+                tileSize={512}
+                maxzoom={RADAR_TILE_MAXZOOM}
+                opacity={opacity}
+                attribution={RADAR_ATTRIBUTION}
+                placement="top"
               />
-              <RadarTileUpdater url={current?.tileUrl ?? null} opacity={opacity} />
-              <CircleMarker
-                center={[METEO_LAT, METEO_LON]}
-                radius={9}
-                pathOptions={{
-                  color: "#ffffff",
-                  fillColor: "#0066CC",
-                  fillOpacity: 1,
-                  weight: 2,
-                }}
-              >
-                <Popup>{t("{comune} — punto meteo di riferimento", { comune: COMUNE_NOME })}</Popup>
-              </CircleMarker>
-            </MapContainer>
-          </div>
+            ) : null}
+            <PointsLayer
+              id="meteo-punto"
+              data={METEO_POINT}
+              color="#0066CC"
+              radius={9}
+              strokeColor="#ffffff"
+              strokeWidth={2}
+              opacity={1}
+              popup={() => t("{comune} — punto meteo di riferimento", { comune: COMUNE_NOME })}
+            />
+          </MapView>
 
           <div className="space-y-2 border-t border-[#d9e6f2] bg-[#f5f8fc] px-4 py-3">
             <input

@@ -2,20 +2,10 @@
 
 import { useT } from "@/lib/i18n";
 import { useEffect, useMemo, useState } from "react";
-import {
-  CircleMarker,
-  MapContainer,
-  Popup,
-  TileLayer,
-  useMap,
-} from "react-leaflet";
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
+import type { FeatureCollection as GeoJsonCollection } from "geojson";
 import { HeartPulse } from "lucide-react";
 import {
   DAE_SEGNALAZIONI_API,
-  MAP_CENTER,
-  MAP_DEFAULT_ZOOM,
   OPENAEDMAP_URL,
   OSM_COPYRIGHT_URL,
   TELEGRAM_DAE_BOT_HANDLE,
@@ -27,18 +17,10 @@ import {
   PanelHeading,
   SolidLink,
 } from "@/components/ui";
+import { MapView } from "@/components/map/MapView";
+import { PointsLayer } from "@/components/map/layers";
 
-type GeoFeature = {
-  type: "Feature";
-  geometry: { type: string; coordinates: number[] };
-  properties: Record<string, unknown>;
-};
-
-type FeatureCollection = {
-  type: "FeatureCollection";
-  features: GeoFeature[];
-  meta?: Record<string, unknown>;
-};
+type FeatureCollection = GeoJsonCollection & { meta?: Record<string, unknown> };
 
 function uniqueLines(...values: Array<string | null | undefined>): string[] {
   const seen = new Set<string>();
@@ -54,19 +36,6 @@ function uniqueLines(...values: Array<string | null | undefined>): string[] {
     lines.push(line);
   }
   return lines;
-}
-
-function FitPoints({ points }: { points: [number, number][] }) {
-  const map = useMap();
-  useEffect(() => {
-    if (points.length === 0) return;
-    if (points.length === 1) {
-      map.setView(points[0], 15);
-      return;
-    }
-    map.fitBounds(L.latLngBounds(points), { padding: [28, 28], maxZoom: 15 });
-  }, [map, points]);
-  return null;
 }
 
 /** Mappa DAE (defibrillatori) da GeoJSON locale (export OpenAEDMap / OSM) + segnalazioni. */
@@ -106,24 +75,20 @@ export function DaeMap() {
     };
   }, []);
 
-  const points = useMemo(() => {
-    const pts: [number, number][] = [];
-    for (const f of data?.features ?? []) {
+  const pointCount = useMemo(() => {
+    let n = 0;
+    for (const f of [...(data?.features ?? []), ...(segnalazioni?.features ?? [])]) {
       if (f.geometry?.type !== "Point") continue;
       const [lon, lat] = f.geometry.coordinates;
-      if (typeof lat === "number" && typeof lon === "number") pts.push([lat, lon]);
+      if (typeof lat === "number" && typeof lon === "number") n++;
     }
-    for (const f of segnalazioni?.features ?? []) {
-      if (f.geometry?.type !== "Point") continue;
-      const [lon, lat] = f.geometry.coordinates;
-      if (typeof lat === "number" && typeof lon === "number") pts.push([lat, lon]);
-    }
-    return pts;
+    return n;
   }, [data, segnalazioni]);
+  const fitTo = useMemo(() => [data, segnalazioni], [data, segnalazioni]);
 
   const count = data?.features.length ?? 0;
   const segCount = segnalazioni?.features.length ?? 0;
-  const hasMap = points.length > 0;
+  const hasMap = pointCount > 0;
 
   return (
     <div className="panel overflow-hidden p-0">
@@ -165,43 +130,28 @@ export function DaeMap() {
           </div>
         ) : null}
         {!loading && !error && hasMap ? (
-          <MapContainer
-            center={MAP_CENTER}
-            zoom={MAP_DEFAULT_ZOOM}
-            scrollWheelZoom
-            className="h-full w-full"
-            attributionControl
-          >
-            <TileLayer
-              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-            />
-            <FitPoints points={points} />
-            {(data?.features ?? []).map((f, i) => {
-              const [lon, lat] = f.geometry.coordinates;
-              const [titolo, ...note] = uniqueLines(
-                String(f.properties.nome ?? ""),
-                String(f.properties.ubicazione ?? ""),
-                String(f.properties.operatore ?? ""),
-              );
-              const titoloVisibile = titolo || "DAE";
-              const orari = String(f.properties.orari ?? "").trim();
-              const accesso = String(f.properties.accesso ?? "").trim();
-              const immagine = String(f.properties.immagine ?? "").trim();
-              const osmUrl = String(f.properties.osm_url ?? "").trim();
-              return (
-                <CircleMarker
-                  key={`dae-${String(f.properties.osm_id ?? i)}`}
-                  center={[lat, lon]}
-                  radius={10}
-                  pathOptions={{
-                    color: "#D9364F",
-                    fillColor: "#D9364F",
-                    fillOpacity: 0.88,
-                    weight: 1,
-                  }}
-                >
-                  <Popup maxWidth={260} minWidth={180} autoPanPadding={[16, 16]}>
+          <MapView className="h-full w-full" ariaLabel={t("Mappa DAE (defibrillatori)")} fitTo={fitTo}>
+            <PointsLayer
+              id="dae"
+              data={data}
+              color="#D9364F"
+              radius={10}
+              opacity={0.88}
+              strokeColor="#D9364F"
+              strokeWidth={1}
+              popup={(p) => {
+                const [titolo, ...note] = uniqueLines(
+                  String(p.nome ?? ""),
+                  String(p.ubicazione ?? ""),
+                  String(p.operatore ?? ""),
+                );
+                const titoloVisibile = titolo || "DAE";
+                const orari = String(p.orari ?? "").trim();
+                const accesso = String(p.accesso ?? "").trim();
+                const immagine = String(p.immagine ?? "").trim();
+                const osmUrl = String(p.osm_url ?? "").trim();
+                return (
+                  <>
                     <strong>{titoloVisibile}</strong>
                     <div>{t("Defibrillatore automatico esterno (DAE)")}</div>
                     {note.map((line) => (
@@ -231,28 +181,25 @@ export function DaeMap() {
                         </a>
                       </div>
                     ) : null}
-                  </Popup>
-                </CircleMarker>
-              );
-            })}
-            {(segnalazioni?.features ?? []).map((f, i) => {
-              const [lon, lat] = f.geometry.coordinates;
-              const nome = String(f.properties.nome ?? "Segnalazione DAE");
-              const ubicazione = String(f.properties.ubicazione ?? "");
-              return (
-                <CircleMarker
-                  key={`seg-${String(f.properties.id ?? i)}`}
-                  center={[lat, lon]}
-                  radius={9}
-                  pathOptions={{
-                    color: "#0066CC",
-                    fillColor: "#0066CC",
-                    fillOpacity: 0.75,
-                    weight: 1,
-                    dashArray: "2 4",
-                  }}
-                >
-                  <Popup maxWidth={260} minWidth={180} autoPanPadding={[16, 16]}>
+                  </>
+                );
+              }}
+            />
+            {/* Le segnalazioni avevano il bordo tratteggiato: i cerchi MapLibre non lo supportano,
+                le distingue il colore. */}
+            <PointsLayer
+              id="dae-segnalazioni"
+              data={segnalazioni}
+              color="#0066CC"
+              radius={9}
+              opacity={0.75}
+              strokeColor="#0066CC"
+              strokeWidth={1}
+              popup={(p) => {
+                const nome = String(p.nome ?? "Segnalazione DAE");
+                const ubicazione = String(p.ubicazione ?? "");
+                return (
+                  <>
                     <strong>{nome}</strong>
                     <div>{t("Segnalazione cittadina (in attesa di OSM)")}</div>
                     {uniqueLines(nome, ubicazione)
@@ -260,11 +207,11 @@ export function DaeMap() {
                       .map((line) => (
                         <div key={line}>{line}</div>
                       ))}
-                  </Popup>
-                </CircleMarker>
-              );
-            })}
-          </MapContainer>
+                  </>
+                );
+              }}
+            />
+          </MapView>
         ) : null}
       </div>
       <div className="border-t border-[var(--pa-border)] bg-[var(--pa-surface-soft)] px-4 py-3">

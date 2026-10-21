@@ -5,7 +5,7 @@ import Link from "next/link";
 import {
   ARPAT_BALNEAZIONE_URL,
   ARPAT_OPENDATA_URL,
-  CARTO_ATTRIBUTION_URL,
+  OPENFREEMAP_URL,
   COMUNE_NOME,
   COMUNE_SAN_VINCENZO_URL,
   CRUSCOTTO_ITALIA_URL,
@@ -494,16 +494,16 @@ export function AttribuzioniPanel({ asPage = false }: { asPage?: boolean }) {
             >
               OpenStreetMap contributors
             </a>{" "}
-            (ODbL). Basemap{" "}
+            (ODbL). Base cartografica{" "}
             <a
               className="text-[#0066CC] underline"
-              href={CARTO_ATTRIBUTION_URL}
+              href={OPENFREEMAP_URL}
               target="_blank"
               rel="noopener noreferrer"
             >
-              CARTO
+              OpenFreeMap
             </a>{" "}
-            dove indicato.
+            (OpenMapTiles). Livelli tematici: Regione Toscana (Geoscopio), ISPRA IdroGEO, ISTAT, Agenzia delle Entrate.
           </p>
         </Section>
 

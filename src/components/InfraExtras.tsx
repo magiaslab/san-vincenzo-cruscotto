@@ -2,21 +2,10 @@
 
 import { useT } from "@/lib/i18n";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import {
-  CircleMarker,
-  MapContainer,
-  Popup,
-  TileLayer,
-  useMap,
-} from "react-leaflet";
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
-import {
-  COMUNE_NOME,
-  MAP_CENTER,
-  MAP_DEFAULT_ZOOM,
-  OSM_COPYRIGHT_URL,
-} from "@/lib/constants";
+import type { FeatureCollection as GeoJSONCollection } from "geojson";
+import { COMUNE_NOME, OSM_COPYRIGHT_URL } from "@/lib/constants";
+import { MapView } from "@/components/map/MapView";
+import { PointsLayer } from "@/components/map/layers";
 import {
   DataUnavailable,
   LoadingBlock,
@@ -38,20 +27,6 @@ type FeatureCollection = {
   features: GeoFeature[];
   meta?: Record<string, unknown>;
 };
-
-function FitPoints({ points }: { points: [number, number][] }) {
-  const t = useT();
-  const map = useMap();
-  useEffect(() => {
-    if (points.length === 0) return;
-    if (points.length === 1) {
-      map.setView(points[0], 15);
-      return;
-    }
-    map.fitBounds(L.latLngBounds(points), { padding: [28, 28], maxZoom: 15 });
-  }, [map, points]);
-  return null;
-}
 
 function MapShell({
   title,
@@ -150,22 +125,34 @@ function useMapLayer(layer: string) {
   return { data, error, loading };
 }
 
-function pointsFrom(fc: FeatureCollection | null): [number, number][] {
-  if (!fc?.features?.length) return [];
-  const pts: [number, number][] = [];
-  for (const f of fc.features) {
-    if (f.geometry?.type !== "Point") continue;
+// Solo i punti validi, con l'indice della feature originale: in MapLibre le proprietà
+// annidate (es. prezzi) arriverebbero come stringhe JSON, il popup legge l'originale.
+function pointsFrom(
+  fc: FeatureCollection | null,
+  extra?: (f: GeoFeature) => Record<string, unknown>,
+): GeoJSONCollection {
+  const out: GeoJSONCollection = { type: "FeatureCollection", features: [] };
+  fc?.features.forEach((f, i) => {
+    if (f.geometry?.type !== "Point") return;
     const [lon, lat] = f.geometry.coordinates;
-    if (typeof lat === "number" && typeof lon === "number") pts.push([lat, lon]);
-  }
-  return pts;
+    if (typeof lat !== "number" || typeof lon !== "number") return;
+    out.features.push({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [lon, lat] },
+      properties: { _i: i, ...extra?.(f) },
+    });
+  });
+  return out;
 }
 
-/** Mappa Leaflet dei punti di ricarica EV (PUN / IDR via Cruscotto Italia). */
+/** Mappa dei punti di ricarica EV (PUN / IDR via Cruscotto Italia). */
 export function PunIdrMap() {
   const t = useT();
   const { data, error, loading } = useMapLayer("ev");
-  const points = useMemo(() => pointsFrom(data), [data]);
+  const points = useMemo(
+    () => pointsFrom(data, (f) => ({ attivo: Boolean(f.properties.attivo) })),
+    [data],
+  );
   const nAttivi = useMemo(
     () => data?.features.filter((f) => Boolean(f.properties.attivo)).length ?? 0,
     [data],
@@ -191,34 +178,25 @@ export function PunIdrMap() {
         </div>
       ) : null}
       {!loading && !error && data && data.features.length > 0 ? (
-        <MapContainer
-          center={MAP_CENTER}
-          zoom={MAP_DEFAULT_ZOOM}
-          scrollWheelZoom
+        <MapView
           className="h-full w-full"
-          attributionControl
+          ariaLabel={t("Mappa colonnine di ricarica (PUN / IDR)")}
+          fitTo={[points]}
         >
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
-          <FitPoints points={points} />
-          {data.features.map((f, i) => {
-            const [lon, lat] = f.geometry.coordinates;
-            const attivo = Boolean(f.properties.attivo);
-            return (
-              <CircleMarker
-                key={`ev-${String(f.properties.id ?? i)}`}
-                center={[lat, lon]}
-                radius={8}
-                pathOptions={{
-                  color: attivo ? "#008758" : "#D9364F",
-                  fillColor: attivo ? "#008758" : "#D9364F",
-                  fillOpacity: 0.85,
-                  weight: 1,
-                }}
-              >
-                <Popup>
+          <PointsLayer
+            id="infra-ev"
+            data={points}
+            color={["case", ["to-boolean", ["get", "attivo"]], "#008758", "#D9364F"]}
+            strokeColor={["case", ["to-boolean", ["get", "attivo"]], "#008758", "#D9364F"]}
+            strokeWidth={1}
+            radius={8}
+            opacity={0.85}
+            popup={(p) => {
+              const f = data.features[Number(p._i)];
+              if (!f) return null;
+              const attivo = Boolean(f.properties.attivo);
+              return (
+                <>
                   <strong>{attivo ? "Attivo" : "Non attivo"}</strong>
                   <br />
                   {String(f.properties.indirizzo ?? "")}
@@ -233,11 +211,11 @@ export function PunIdrMap() {
                   {f.properties.corrente
                     ? ` · ${String(f.properties.corrente)}`
                     : ""}
-                </Popup>
-              </CircleMarker>
-            );
-          })}
-        </MapContainer>
+                </>
+              );
+            }}
+          />
+        </MapView>
       ) : null}
     </MapShell>
   );
@@ -249,7 +227,7 @@ function prezzoLabel(prezzi: unknown, key: string): string | null {
   return typeof v === "number" ? `${formatDecimal(v, 3)} €/L` : null;
 }
 
-/** Mappa Leaflet degli impianti carburanti (MIMIT via Cruscotto Italia). */
+/** Mappa degli impianti carburanti (MIMIT via Cruscotto Italia). */
 export function CarburantiMap() {
   const t = useT();
   const { data, error, loading } = useMapLayer("carburanti");
@@ -274,35 +252,26 @@ export function CarburantiMap() {
         </div>
       ) : null}
       {!loading && !error && data && data.features.length > 0 ? (
-        <MapContainer
-          center={MAP_CENTER}
-          zoom={MAP_DEFAULT_ZOOM}
-          scrollWheelZoom
+        <MapView
           className="h-full w-full"
-          attributionControl
+          ariaLabel={t("Mappa impianti carburanti")}
+          fitTo={[points]}
         >
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
-          <FitPoints points={points} />
-          {data.features.map((f, i) => {
-            const [lon, lat] = f.geometry.coordinates;
-            const benzina = prezzoLabel(f.properties.prezzi, "benzina_self");
-            const gasolio = prezzoLabel(f.properties.prezzi, "gasolio_self");
-            return (
-              <CircleMarker
-                key={`fuel-${i}`}
-                center={[lat, lon]}
-                radius={8}
-                pathOptions={{
-                  color: "#CC7A00",
-                  fillColor: "#CC7A00",
-                  fillOpacity: 0.85,
-                  weight: 1,
-                }}
-              >
-                <Popup>
+          <PointsLayer
+            id="infra-carburanti"
+            data={points}
+            color="#CC7A00"
+            strokeColor="#CC7A00"
+            strokeWidth={1}
+            radius={8}
+            opacity={0.85}
+            popup={(p) => {
+              const f = data.features[Number(p._i)];
+              if (!f) return null;
+              const benzina = prezzoLabel(f.properties.prezzi, "benzina_self");
+              const gasolio = prezzoLabel(f.properties.prezzi, "gasolio_self");
+              return (
+                <>
                   <strong>{String(f.properties.nome ?? "Impianto")}</strong>
                   <br />
                   {String(f.properties.brand ?? "")}
@@ -327,11 +296,11 @@ export function CarburantiMap() {
                       Aggiornato: {String(f.properties.aggiornato)}
                     </>
                   ) : null}
-                </Popup>
-              </CircleMarker>
-            );
-          })}
-        </MapContainer>
+                </>
+              );
+            }}
+          />
+        </MapView>
       ) : null}
     </MapShell>
   );

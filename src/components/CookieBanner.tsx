@@ -95,7 +95,7 @@ export function CookieBanner() {
             className="m-0 text-sm leading-relaxed text-[var(--pa-muted)]"
           >
             {t(
-              "Questo sito usa cookie tecnici e memoria locale del browser per salvare le tue preferenze (es. consenso). Per mappe e radar vengono caricati tile da servizi terzi (OpenStreetMap/CARTO, RainViewer). Non usiamo cookie di profilazione pubblicitaria. Continuando puoi accettare tutti i cookie tecnici necessari al funzionamento, oppure solo quelli essenziali.",
+              "Questo sito usa cookie tecnici e memoria locale del browser per salvare le tue preferenze (es. consenso). Per mappe e radar vengono caricati tile da servizi terzi (OpenFreeMap/OpenStreetMap, Regione Toscana, ISPRA, RainViewer). Non usiamo cookie di profilazione pubblicitaria. Continuando puoi accettare tutti i cookie tecnici necessari al funzionamento, oppure solo quelli essenziali.",
             )}
           </p>
         </div>

@@ -95,59 +95,42 @@ footer a:hover {
   top: 0.75rem;
 }
 
-.leaflet-container {
+.maplibregl-map {
   font: inherit;
-  z-index: 0;
   background: #dce6ef;
   isolation: isolate;
 }
 
-.leaflet-container .leaflet-control-zoom a {
-  width: 44px !important;
-  height: 44px !important;
-  line-height: 44px !important;
-  font-size: 20px;
-  color: var(--pa-ink) !important;
-  background: #fff !important;
+/* Pulsanti di zoom grandi abbastanza per il tocco (44px). */
+.maplibregl-ctrl-group button {
+  width: 44px;
+  height: 44px;
 }
 
-.leaflet-top,
-.leaflet-bottom {
-  z-index: 5;
-}
-
-/* Solo il canvas: [class*="leaflet"] schiacciava anche popup e tooltip.
-   Non usare max-width in % sul popup: il pane Leaflet ha larghezza 0. */
-.panel .leaflet-container {
+.panel .maplibregl-map {
   max-width: 100%;
 }
 
-.leaflet-container .leaflet-popup-content-wrapper {
+.cruscotto-popup .maplibregl-popup-content {
   background: #fff;
   color: var(--pa-ink);
   min-width: 12rem;
-  max-width: 16.5rem;
-  border-radius: 0.5rem;
-  box-shadow: 0 4px 18px rgba(23, 50, 77, 0.22);
-}
-
-.leaflet-container .leaflet-popup-tip {
-  background: #fff;
-}
-
-.leaflet-container .leaflet-popup-content {
-  margin: 0.7rem 0.85rem !important;
-  width: 14rem !important;
-  max-height: 12rem;
+  max-height: 14rem;
   overflow: auto;
   overflow-wrap: anywhere;
   word-break: break-word;
+  padding: 0.7rem 1.6rem 0.7rem 0.85rem;
+  border-radius: 0.5rem;
+  box-shadow: 0 4px 18px rgba(23, 50, 77, 0.22);
   line-height: 1.35;
   font-size: 0.8125rem;
 }
 
-.radar-tiles {
-  image-rendering: auto;
+.cruscotto-popup .maplibregl-popup-close-button {
+  width: 28px;
+  height: 28px;
+  font-size: 18px;
+  color: var(--pa-ink);
 }
 
 .panel {

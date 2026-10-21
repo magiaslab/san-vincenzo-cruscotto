@@ -2,6 +2,22 @@
 
 ## Non rilasciato
 
+### Mappe: da Leaflet a MapLibre
+- Tutte le mappe usano MapLibre (`react-map-gl/maplibre`) con base OpenFreeMap Positron, gratuita e senza chiave: CARTO ora richiede una chiave e mostrava la filigrana "API KEY REQUIRED".
+- Componenti condivisi in `src/components/map/` (`MapView`, `PointsLayer` con cluster, `PolygonLayer`, `LineLayer`, `WmsLayer`, `RasterTilesLayer`).
+- `/mappa`: layer per gruppi, vista e strati accesi nell'indirizzo (`#mappa=…&strati=…`) per condividere il link.
+- Nuovi layer: sezioni di censimento ISTAT 2021 con residenti, over 65 e abitazioni non occupate (`npm run sezioni:sync`); edificato 1956–1996 e oggi (Geoscopio); rilievo DTM 1 m; pericolosità frane e alluvioni (ISPRA IdroGEO).
+- Scheda del luogo al clic: quota, particella catastale, sezione di censimento, rischi e vincoli nel punto (`/api/luogo`).
+- Catasto: corretto il caricamento che restava fermo su "Download…"; ora mostra tutte le particelle.
+
+### Fonti
+- EFFIS: il layer `mfwi` non esiste più, ora `mf010.fwi`.
+- Treni live: ViaggiaTreno (Akamai) rifiutava lo User-Agent da bot (403).
+- IPA: i pacchetti non hanno più CSV; lettura dal datastore CKAN (enti del comune, PEC, codice univoco).
+- Farmacie di turno: rotta dinamica con cache CDN di 15 minuti; con l'ISR il primo visitatore dopo giorni vedeva il turno vecchio.
+- Percorsi e accessibilità: rotte dinamiche (Overpass faceva fallire la build) e mirror Overpass indipendenti.
+- Intestazione: data in Europe/Rome, risolve l'errore di idratazione React #418.
+
 ### Layout
 - Pagine Progetto (`/partecipa`, `/sostieni`, `/come-funziona`, `/riusa`, `/attribuzioni`, `/fonti-non-disponibili`) usano lo stesso shell della dashboard; la voce attiva in sidebar resta coerente con l’URL.
 - Popup Leaflet (mappa DAE e altre): sfondo bianco, larghezza limitata e testo che non esce dal box.

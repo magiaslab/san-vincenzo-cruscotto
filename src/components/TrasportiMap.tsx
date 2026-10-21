@@ -1,22 +1,11 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
-import {
-  CircleMarker,
-  GeoJSON,
-  MapContainer,
-  Popup,
-  TileLayer,
-  useMap,
-} from "react-leaflet";
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
-import {
-  MAP_CENTER,
-  MAP_DEFAULT_ZOOM,
-  OSM_COPYRIGHT_URL,
-} from "@/lib/constants";
+import { useCallback, useMemo } from "react";
+import type { FeatureCollection } from "geojson";
+import type { MapRef } from "react-map-gl/maplibre";
 import { useT } from "@/lib/i18n";
+import { MapView } from "@/components/map/MapView";
+import { LineLayer, PointsLayer, PolygonLayer } from "@/components/map/layers";
 
 type Stop = {
   stop_id: string;
@@ -27,9 +16,6 @@ type Stop = {
   routes_sample?: string[];
 };
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type FeatureCollection = any;
-
 function isWgs84Point(lat: number, lon: number): boolean {
   return (
     Number.isFinite(lat) &&
@@ -39,53 +25,17 @@ function isWgs84Point(lat: number, lon: number): boolean {
   );
 }
 
-function MapReady() {
-  const map = useMap();
-  useEffect(() => {
-    const id = window.setTimeout(() => {
-      map.invalidateSize();
-    }, 80);
-    return () => window.clearTimeout(id);
-  }, [map]);
-  return null;
-}
-
-function FitLayers({
-  stops,
-  ciclabili,
-  pedonali,
-}: {
-  stops: Stop[];
-  ciclabili: FeatureCollection | null;
-  pedonali: FeatureCollection | null;
-}) {
-  const map = useMap();
-  useEffect(() => {
-    const bounds = L.latLngBounds([]);
-    for (const s of stops) {
-      if (isWgs84Point(s.lat, s.lon)) bounds.extend([s.lat, s.lon]);
-    }
-    for (const fc of [ciclabili, pedonali]) {
-      if (!fc?.features?.length) continue;
-      try {
-        const layer = L.geoJSON(fc);
-        const b = layer.getBounds();
-        if (b.isValid()) {
-          const c = b.getCenter();
-          if (isWgs84Point(c.lat, c.lng)) bounds.extend(b);
-        }
-      } catch {
-        // geometria non valida
-      }
-    }
-    if (!bounds.isValid()) {
-      map.setView(MAP_CENTER, MAP_DEFAULT_ZOOM, { animate: false });
-      return;
-    }
-    map.fitBounds(bounds, { padding: [28, 28], maxZoom: 15 });
-    window.setTimeout(() => map.invalidateSize(), 100);
-  }, [map, stops, ciclabili, pedonali]);
-  return null;
+// Nella feature resta solo l'indice: il popup legge la fermata originale
+// (routes_sample in MapLibre arriverebbe come stringa JSON).
+function stopsToGeoJSON(stops: Stop[]): FeatureCollection {
+  return {
+    type: "FeatureCollection",
+    features: stops.map((s, i) => ({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [s.lon, s.lat] },
+      properties: { _i: i },
+    })),
+  };
 }
 
 export function TrasportiMap({
@@ -122,66 +72,75 @@ export function TrasportiMap({
         : [],
     [trainStops, showTrain],
   );
+  const busGeo = useMemo(() => stopsToGeoJSON(bus), [bus]);
+  const trainGeo = useMemo(() => stopsToGeoJSON(train), [train]);
 
   const safeCiclabili =
     showCiclabili && ciclabili?.features?.length ? ciclabili : null;
   const safePedonali =
     showPedonali && pedonali?.features?.length ? pedonali : null;
 
+  const fitTo = useMemo(
+    () => [busGeo, trainGeo, safeCiclabili, safePedonali],
+    [busGeo, trainGeo, safeCiclabili, safePedonali],
+  );
+
+  // Come con Leaflet: la rotella scorre la pagina, lo zoom resta sui pulsanti.
+  const handleLoad = useCallback((map: MapRef) => {
+    map.getMap().scrollZoom.disable();
+  }, []);
+
   return (
     <div className="panel overflow-hidden p-0">
-      <div className="relative z-0 h-[380px] w-full overflow-hidden sm:h-[460px]">
-        <MapContainer
-          center={MAP_CENTER}
-          zoom={MAP_DEFAULT_ZOOM}
-          className="h-full w-full"
-          scrollWheelZoom={false}
-        >
-          <TileLayer
-            attribution={`&copy; <a href="${OSM_COPYRIGHT_URL}">OpenStreetMap</a>`}
-            url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
-          />
-          <MapReady />
-          <FitLayers
-            stops={[...bus, ...train]}
-            ciclabili={safeCiclabili}
-            pedonali={safePedonali}
-          />
-          {safePedonali ? (
-            <GeoJSON
-              data={safePedonali}
-              style={() => ({
-                color: "#5B2C6F",
-                weight: 1,
-                fillColor: "#9B59B6",
-                fillOpacity: 0.28,
-              })}
-            />
-          ) : null}
-          {safeCiclabili ? (
-            <GeoJSON
-              data={safeCiclabili}
-              style={() => ({
-                color: "#008758",
-                weight: 2,
-                fillColor: "#2ECC71",
-                fillOpacity: 0.35,
-              })}
-            />
-          ) : null}
-          {bus.map((s) => (
-            <CircleMarker
-              key={`b-${s.stop_id}`}
-              center={[s.lat, s.lon]}
-              radius={5}
-              pathOptions={{
-                color: "#0066CC",
-                fillColor: "#0066CC",
-                fillOpacity: 0.85,
-                weight: 1,
-              }}
-            >
-              <Popup>
+      <MapView
+        className="z-0 h-[380px] w-full sm:h-[460px]"
+        ariaLabel={t("Mappa trasporti")}
+        fitTo={fitTo}
+        onLoad={handleLoad}
+      >
+        <PolygonLayer
+          id="trasporti-pedonali-aree"
+          data={safePedonali}
+          fillColor="#9B59B6"
+          fillOpacity={0.28}
+          lineColor="#5B2C6F"
+          lineWidth={1}
+        />
+        <LineLayer
+          id="trasporti-pedonali"
+          data={safePedonali}
+          color="#5B2C6F"
+          width={1}
+          opacity={1}
+        />
+        <PolygonLayer
+          id="trasporti-ciclabili-aree"
+          data={safeCiclabili}
+          fillColor="#2ECC71"
+          fillOpacity={0.35}
+          lineColor="#008758"
+          lineWidth={2}
+        />
+        <LineLayer
+          id="trasporti-ciclabili"
+          data={safeCiclabili}
+          color="#008758"
+          width={2}
+          opacity={1}
+        />
+        <PointsLayer
+          id="trasporti-bus"
+          data={busGeo}
+          color="#0066CC"
+          radius={5}
+          strokeColor="#0066CC"
+          strokeWidth={1}
+          opacity={0.85}
+          popup={(p) => {
+            const s = bus[Number(p._i)];
+            if (!s) return null;
+            return (
+              <>
                 <strong>{s.name ?? s.stop_id}</strong>
                 <br />
                 {t("Fermata bus")}
@@ -192,31 +151,32 @@ export function TrasportiMap({
                     {t("Linee")}: {s.routes_sample.join(", ")}
                   </>
                 ) : null}
-              </Popup>
-            </CircleMarker>
-          ))}
-          {train.map((s) => (
-            <CircleMarker
-              key={`t-${s.stop_id}`}
-              center={[s.lat, s.lon]}
-              radius={8}
-              pathOptions={{
-                color: "#D9364F",
-                fillColor: "#D9364F",
-                fillOpacity: 0.9,
-                weight: 2,
-              }}
-            >
-              <Popup>
+              </>
+            );
+          }}
+        />
+        <PointsLayer
+          id="trasporti-treno"
+          data={trainGeo}
+          color="#D9364F"
+          radius={8}
+          strokeColor="#D9364F"
+          strokeWidth={2}
+          opacity={0.9}
+          popup={(p) => {
+            const s = train[Number(p._i)];
+            if (!s) return null;
+            return (
+              <>
                 <strong>{s.name ?? s.stop_id}</strong>
                 <br />
                 {t("Stazione FS")}
                 {s.dist_km != null ? ` · ${s.dist_km} km` : ""}
-              </Popup>
-            </CircleMarker>
-          ))}
-        </MapContainer>
-      </div>
+              </>
+            );
+          }}
+        />
+      </MapView>
       <p className="m-0 border-t border-[var(--pa-border)] bg-[var(--pa-surface-soft)] px-4 py-2 text-xs text-[var(--pa-muted)]">
         {t("Legenda")}:{" "}
         <span className="font-semibold text-[#0066CC]">{t("fermate bus")}</span>

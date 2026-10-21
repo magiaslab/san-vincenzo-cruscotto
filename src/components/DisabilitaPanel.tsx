@@ -2,22 +2,12 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import {
-  CircleMarker,
-  MapContainer,
-  Popup,
-  TileLayer,
-  useMap,
-} from "react-leaflet";
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
+import type { FeatureCollection } from "geojson";
 import { Accessibility, ExternalLink, ParkingSquare, Toilet } from "lucide-react";
 import { useT } from "@/lib/i18n";
-import {
-  MAP_CENTER,
-  MAP_DEFAULT_ZOOM,
-  OSM_COPYRIGHT_URL,
-} from "@/lib/constants";
+import { OSM_COPYRIGHT_URL } from "@/lib/constants";
+import { MapView } from "@/components/map/MapView";
+import { PointsLayer } from "@/components/map/layers";
 import type { AccessibilitaPayload, AccessPoint } from "@/lib/accessibilita";
 import {
   COMUNE_STALLI_DISABILI_URL,
@@ -46,30 +36,6 @@ type RuntsEnte = {
   data_iscr?: string;
   rapp?: string;
 };
-
-function MapReady() {
-  const map = useMap();
-  useEffect(() => {
-    const id = window.setTimeout(() => map.invalidateSize(), 80);
-    return () => window.clearTimeout(id);
-  }, [map]);
-  return null;
-}
-
-function FitPoints({ points }: { points: [number, number][] }) {
-  const map = useMap();
-  useEffect(() => {
-    if (points.length === 0) return;
-    if (points.length === 1) {
-      map.setView(points[0], 15);
-      window.setTimeout(() => map.invalidateSize(), 100);
-      return;
-    }
-    map.fitBounds(L.latLngBounds(points), { padding: [28, 28], maxZoom: 15 });
-    window.setTimeout(() => map.invalidateSize(), 100);
-  }, [map, points]);
-  return null;
-}
 
 function colorFor(p: AccessPoint): string {
   if (p.tipo === "parking_disabled") return "#0066CC";
@@ -119,8 +85,16 @@ export function AccessibilitaMap({
   punti: AccessPoint[];
 }) {
   const t = useT();
-  const points = useMemo(
-    () => punti.map((p) => [p.lat, p.lon] as [number, number]),
+  // Nella feature solo indice e colore: il popup legge il punto originale.
+  const points = useMemo<FeatureCollection>(
+    () => ({
+      type: "FeatureCollection",
+      features: punti.map((p, i) => ({
+        type: "Feature",
+        geometry: { type: "Point", coordinates: [p.lon, p.lat] },
+        properties: { _i: i, _color: colorFor(p) },
+      })),
+    }),
     [punti],
   );
 
@@ -141,33 +115,24 @@ export function AccessibilitaMap({
           className="mb-0"
         />
       </div>
-      <div className="relative isolate z-0 h-[360px] w-full overflow-hidden sm:h-[440px] [&_.leaflet-container]:h-full [&_.leaflet-container]:w-full [&_.leaflet-container]:z-0">
-        <MapContainer
-          center={MAP_CENTER}
-          zoom={MAP_DEFAULT_ZOOM}
-          scrollWheelZoom
-          className="h-full w-full"
-          attributionControl
-        >
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · &copy; <a href="https://carto.com/attributions">CARTO</a>'
-            url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
-          />
-          <MapReady />
-          <FitPoints points={points} />
-          {punti.map((p) => (
-            <CircleMarker
-              key={p.id}
-              center={[p.lat, p.lon]}
-              radius={8}
-              pathOptions={{
-                color: colorFor(p),
-                fillColor: colorFor(p),
-                fillOpacity: 0.85,
-                weight: 1,
-              }}
-            >
-              <Popup>
+      <MapView
+        className="isolate z-0 h-[360px] w-full sm:h-[440px]"
+        ariaLabel={t("Mappa OSM locale (stalli, bagni, wheelchair)")}
+        fitTo={[points]}
+      >
+        <PointsLayer
+          id="accessibilita-punti"
+          data={points}
+          color={["get", "_color"]}
+          strokeColor={["get", "_color"]}
+          strokeWidth={1}
+          radius={8}
+          opacity={0.85}
+          popup={(props) => {
+            const p = punti[Number(props._i)];
+            if (!p) return null;
+            return (
+              <>
                 <strong>{p.nome || labelTipo(p, t)}</strong>
                 <br />
                 {labelTipo(p, t)}
@@ -187,11 +152,11 @@ export function AccessibilitaMap({
                 >
                   OpenStreetMap
                 </a>
-              </Popup>
-            </CircleMarker>
-          ))}
-        </MapContainer>
-      </div>
+              </>
+            );
+          }}
+        />
+      </MapView>
       <p className="m-0 border-t border-[var(--pa-border)] bg-[var(--pa-surface-soft)] px-4 py-2 text-xs text-[var(--pa-muted)]">
         Fonte:{" "}
         <a

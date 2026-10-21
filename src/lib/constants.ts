@@ -214,7 +214,7 @@ export const CICLABILI_GEOJSON_PATH = COMUNE.urls.ciclabili_geojson_local;
 export const PEDONALI_GEOJSON_PATH = COMUNE.urls.pedonali_geojson_local;
 export const MINISTERO_CULTURA_URL = "https://dati.beniculturali.it/";
 export const MINISTERO_CULTURA_API = "https://opendata.beniculturali.it";
-export const CARTO_ATTRIBUTION_URL = "https://carto.com/";
+export const OPENFREEMAP_URL = "https://openfreemap.org/";
 
 /** Codice comune per API Ministero Cultura */
 export const COMUNE_ISTAT_CULTURA = ISTAT_CODE;
