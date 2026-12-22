@@ -2,6 +2,11 @@
 
 ## Non rilasciato
 
+### Correzioni
+- Confronto: Sassetta è `049019` (era `049017`, Rosignano Marittimo) e Suvereto è `049020` (era `049019`, Sassetta).
+  Il nome del comune ora arriva dalla fonte e la colonna del reddito medio legge il campo giusto.
+- Pendolarismo: corretti i nomi di sei codici ISTAT (Rosignano, Sassetta, Suvereto, Firenze, Follonica, Cortona).
+
 ### Mappe: da Leaflet a MapLibre
 - Tutte le mappe usano MapLibre (`react-map-gl/maplibre`) con base OpenFreeMap Positron, gratuita e senza chiave: CARTO ora richiede una chiave e mostrava la filigrana "API KEY REQUIRED".
 - Componenti condivisi in `src/components/map/` (`MapView`, `PointsLayer` con cluster, `PolygonLayer`, `LineLayer`, `WmsLayer`, `RasterTilesLayer`).
@@ -48,4 +53,4 @@ Nuove fonti e funzioni sul cruscotto San Vincenzo (il template
 ### Documentazione
 - `docs/fonti-non-disponibili.md` (verifica 27/08/2026).
 - `comuni_confronto`: Piombino, Campiglia, Castagneto, Cecina, Bibbona, Sassetta
-  (`049017`), Suvereto (`049019`) — codici ISTAT ufficiali.
+  (`049017`), Suvereto (`049019`) — codici errati, corretti in seguito (vedi sopra).

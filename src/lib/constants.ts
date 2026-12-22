@@ -143,23 +143,29 @@ export const CHART_COLORS = [
   "#1A5276",
 ] as const;
 
-/** Lookup minimi per comuni frequenti nel pendolarismo (estendibile nel fork). */
+/**
+ * Lookup minimi per comuni frequenti nel pendolarismo (estendibile nel fork).
+ * Codici verificati uno per uno su Cruscotto Italia (search_comune / comune_kpi) il 22/12/2026.
+ */
 export const COMUNI_LOOKUP: Record<string, string> = {
   "049001": "Bibbona",
   "049002": "Campiglia Marittima",
   "049006": "Castagneto Carducci",
   "049007": "Cecina",
+  "049008": "Collesalvetti",
   "049009": "Livorno",
   "049012": "Piombino",
-  "049017": "Sassetta",
+  "049017": "Rosignano Marittimo",
   "049018": "San Vincenzo",
-  "049019": "Suvereto",
-  "049020": "Collesalvetti",
-  "048017": "Follonica",
+  "049019": "Sassetta",
+  "049020": "Suvereto",
+  "048017": "Firenze",
   "050026": "Pisa",
-  "053009": "Grosseto",
+  "053009": "Follonica",
+  "053011": "Grosseto",
   "051004": "Bibbiena",
-  "051017": "Poppi",
+  "051017": "Cortona",
+  "051031": "Poppi",
   "051002": "Arezzo",
 };
 

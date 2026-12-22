@@ -36,13 +36,14 @@ function pick(kpi: Record<string, unknown>, istat: string): ConfrontoComune {
   const redditi = rec(kpi.redditi_mef);
   return {
     istat,
-    nome: COMUNI_LOOKUP[istat] ?? String(rec(kpi.anagrafica)?.denominazione ?? istat),
+    // Il nome della fonte viene prima: un codice sbagliato si vede, invece di restare nascosto.
+    nome: String(rec(kpi.anagrafica)?.nome ?? COMUNI_LOOKUP[istat] ?? istat),
     popolazione: num(demo?.popolazione),
     etaMedia: num(demo?.eta_media),
     indiceVecchiaia: num(demo?.indice_vecchiaia),
     rdPct: num(amb?.raccolta_differenziata_pct),
     rifiutiKgAb: num(amb?.rifiuti_kg_per_abitante),
-    redditoMedio: num(redditi?.reddito_medio) ?? num(redditi?.reddito_imponibile_medio),
+    redditoMedio: num(redditi?.reddito_medio_eur),
     errore: null,
   };
 }
